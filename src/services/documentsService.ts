@@ -335,17 +335,21 @@ export const refactorHtmlAndDownloadPdf = async (body: generateDoc) => {
     // 5. pasar el email a usuarios que descargaron el pdf
     const downloadHistory = eventoData?.downloadHistory || [];
 
-    // Buscar historial por el folio del participante (fuente de verdad de la BD)
-    const existingEntry = downloadHistory.find(
-        (entry: any) => entry.folio === participante.folio
+    const participanteFolio = participante.folio ?? null;
+
+    // Buscar historial por folio si existe, si no por email
+    const existingEntry = downloadHistory.find((entry: any) =>
+        participanteFolio !== null
+            ? entry.folio === participanteFolio
+            : entry.email === participante.email
     );
 
     if (existingEntry) {
         existingEntry.downloads += 1;
     } else {
         downloadHistory.push({
-            email: participante.email,
-            folio: participante.folio,
+            email: participante.email ?? null,
+            folio: participanteFolio,
             downloads: 1,
         });
     }
