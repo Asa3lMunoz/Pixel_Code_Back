@@ -298,39 +298,47 @@ export const refactorHtmlAndDownloadPdf = async (body: generateDoc) => {
         });
     }
     // 4. generar PDF con el html generado en el paso 3 y retornarlo como base64
-    const pdf = require("html-pdf");
+    const puppeteer = require("puppeteer");
 
-    // este método funciona SOLOOO EN DOCKER. cuando se ejecute en local se ejecutarán los documentos incorrectamente.
-    const options = {
-        type: "pdf",
-        format: "A4",
-        orientation: "landscape",
-        width: width,
-        height: height,
-        border: "0",
-        phantomPath: require('phantomjs-prebuilt').path,
-        phantomArgs: ['--web-security=no', '--ignore-ssl-errors=yes'],
-        renderDelay: 1000,
-        timeout: 30000
-    };
-
-    // Add a wrapper div with explicit dimensions
-    htmlContent = `
-        <div style="width: ${width}; height: ${height}; overflow: hidden; position: relative;">
-            ${htmlContent}
-        </div>
+    const wrappedHtml = `
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <style>
+                * { margin: 0; padding: 0; box-sizing: border-box; }
+                body { width: ${width}; height: ${height}; overflow: hidden; }
+            </style>
+        </head>
+        <body>
+            <div style="width: ${width}; height: ${height}; overflow: hidden; position: relative;">
+                ${htmlContent}
+            </div>
+        </body>
+        </html>
     `;
 
-    const pdfBuffer: any = await new Promise((resolve, reject) => {
-        pdf.create(htmlContent, options).toBuffer((err: any, buffer: any) => {
-            if (err) {
-                reject(err);
-            } else {
-                resolve(buffer);
-            }
-        });
+    const browser = await puppeteer.launch({
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-web-security'],
+        headless: true,
     });
-    const base64 = pdfBuffer.toString("base64");
+
+    const page = await browser.newPage();
+    await page.setContent(wrappedHtml, { waitUntil: 'networkidle0' });
+    await page.setViewport({
+        width: parseInt(width),
+        height: parseInt(height),
+    });
+
+    const pdfBuffer: any = await page.pdf({
+        width: width,
+        height: height,
+        printBackground: true,
+        margin: { top: '0', right: '0', bottom: '0', left: '0' },
+    });
+
+    await browser.close();
+
+    const base64 = Buffer.from(pdfBuffer).toString("base64");
 
     // 5. pasar el email a usuarios que descargaron el pdf
     const downloadHistory = eventoData?.downloadHistory || [];
