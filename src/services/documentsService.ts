@@ -107,10 +107,10 @@ export const createDocument = async (data: Document) => {
     ];
 
     if (data.uid) {
-        requiredFields = requiredFields.filter((field) => field !== "xlsxFile");
+        requiredFields = requiredFields.filter((field) => field !== "xlsxFile" && field !== "bannerImg");
     }
 
-    const missingFields = requiredFields.filter((field) => !data[field]);
+    const missingFields = requiredFields.filter((field) => data[field] === undefined || data[field] === null || data[field] === "");
 
     if (missingFields.length > 0) {
         return {

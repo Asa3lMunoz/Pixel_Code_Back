@@ -24,10 +24,13 @@ export const documentsRoutes = new Elysia({prefix: "/documents"})
     .post("/", async ({ body }) => {
         return await createDocument(body as Document);
     }, {
-        body: t.Object({
-            bannerImg: t.Optional(t.File()),
-            xlsxFile:  t.Optional(t.File()),
-        }, { additionalProperties: true })
+        body: t.Union([
+            t.Object({
+                bannerImg: t.Optional(t.File()),
+                xlsxFile:  t.Optional(t.File()),
+            }, { additionalProperties: true }),
+            t.Object({}, { additionalProperties: true }),
+        ])
     })
     .post("/get-certificado", async ({ body }: { body: generateDoc }) => {
         return await refactorHtmlAndDownloadPdf(body);
