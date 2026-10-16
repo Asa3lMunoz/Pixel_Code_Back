@@ -90,25 +90,10 @@ export const createDocument = async (data: Document) => {
     }
 
     // Validaciones de data (que no haya campos vacíos)
-    let requiredFields = [
-        "name",
-        "description",
-        "category",
-        "downloadLink",
-        "header",
-        "documentFormat",
-        "bannerImg",
-        "xlsxFile",
-        "clientId",
-        "createdBy",
-        "design",
-        "showContactInfo",
-        "template"
-    ];
-
-    if (data.uid) {
-        requiredFields = requiredFields.filter((field) => field !== "xlsxFile" && field !== "bannerImg");
-    }
+    const requiredFields = data.uid
+        ? ["name", "clientId", "createdBy"]
+        : ["name", "description", "category", "downloadLink", "header", "documentFormat",
+           "bannerImg", "xlsxFile", "clientId", "createdBy", "design", "showContactInfo", "template"];
 
     const missingFields = requiredFields.filter((field) => data[field] === undefined || data[field] === null || data[field] === "");
 
@@ -120,61 +105,11 @@ export const createDocument = async (data: Document) => {
         };
     }
 
+    const documentsRef = db2.collection("documents");
+
     try {
-        let headers = [];
-        let dataArray = [];
-        console.log("xlsxFile recibido:", !!data.xlsxFile);
-        // Leer el archivo xlsx y preparar datos
-        if (data.xlsxFile) {
-            const xlsxFile = await data.xlsxFile.arrayBuffer();
-            const xlsx = require("xlsx");
-            const workbook = xlsx.read(xlsxFile, { type: "array" });
-            const sheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[sheetName];
-            headers = xlsx.utils.sheet_to_json(worksheet, { header: 1 })[0];
-            dataArray = xlsx.utils.sheet_to_json(worksheet, { header: headers }).slice(1);
-            console.log("dataArray antes:", JSON.stringify(dataArray[0]));
-            dataArray = await asignarFolios(dataArray);
-            console.log("dataArray después:", JSON.stringify(dataArray[0]));
-        }
-
-        let documentData = {
-            name: data.name,
-            description: data.description,
-            category: data.category,
-            downloadLink: data.downloadLink,
-            header: data.header,
-            pageFormat: "landscape",
-            downloadHistory: [],
-            bannerUrl: await uploadBanner(data.bannerImg),
-            headers: headers,
-            rows: dataArray, // eliminar la primera fila que son los headers
-            design: typeof data.design === 'string' ? data.design : JSON.stringify(data.design),
-            showContactInfo: data.showContactInfo,
-            url: "",
-            template: data.template,
-            clientId: data.clientId,
-            createdBy: data.createdBy,
-            updatedBy: data.createdBy,
-            createdAt: new Date().toISOString(),
-            createdate: new Date(),
-            lastupdate: new Date()
-        };
-
-        if (headers.length === 0) {
-            delete documentData.headers;
-            delete documentData.rows;
-        }
-
-        if (!(data.bannerImg instanceof File) && documentData.bannerUrl) {
-            // @ts-ignore
-            delete documentData.bannerUrl;
-        }
-
-        const documentsRef = db2.collection("documents");
-
         if (data.uid) {
-            // Si existe un `uid`, intentamos actualizar el documento existente
+            // --- MODO UPDATE ---
             const docRef = documentsRef.doc(data.uid);
             const existingDoc = await docRef.get();
 
@@ -186,27 +121,95 @@ export const createDocument = async (data: Document) => {
                 };
             }
 
-            // Actualización del documento existente
-            await docRef.update({
-                ...documentData,
-                lastupdate: new Date() // Actualiza la fecha de la última modificación
-            });
+            const updatePayload: any = {
+                name: data.name,
+                description: data.description,
+                category: data.category,
+                downloadLink: data.downloadLink,
+                header: data.header,
+                design: typeof data.design === 'string' ? data.design : JSON.stringify(data.design),
+                showContactInfo: data.showContactInfo,
+                template: data.template,
+                clientId: data.clientId,
+                updatedBy: data.createdBy,
+                lastupdate: new Date()
+            };
+
+            // Solo actualizar banner si se envió uno nuevo
+            if (data.bannerImg instanceof File) {
+                updatePayload.bannerUrl = await uploadBanner(data.bannerImg);
+            }
+
+            // Solo actualizar Excel si se envió uno nuevo
+            if (data.xlsxFile) {
+                const xlsxFile = await data.xlsxFile.arrayBuffer();
+                const xlsx = require("xlsx");
+                const workbook = xlsx.read(xlsxFile, { type: "array" });
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+                const headers = xlsx.utils.sheet_to_json(worksheet, { header: 1 })[0];
+                let dataArray = xlsx.utils.sheet_to_json(worksheet, { header: headers }).slice(1);
+                console.log("dataArray antes:", JSON.stringify(dataArray[0]));
+                dataArray = await asignarFolios(dataArray);
+                console.log("dataArray después:", JSON.stringify(dataArray[0]));
+                updatePayload.headers = headers;
+                updatePayload.rows = dataArray;
+            }
+
+            await docRef.update(updatePayload);
 
             return {
                 success: true,
                 message: "Documento actualizado correctamente.",
                 id: data.uid,
-                data: {
-                    updatedDocument: {
-                        ...documentData,
-                        id: data.uid
-                    }
-                }
+                data: { updatedDocument: { ...updatePayload, id: data.uid } }
             };
         } else {
-            // Si no existe `uid`, creamos un nuevo documento
-            const docRef = await documentsRef.add(documentData);
+            // --- MODO CREATE ---
+            let headers = [];
+            let dataArray = [];
+            console.log("xlsxFile recibido:", !!data.xlsxFile);
 
+            if (data.xlsxFile) {
+                const xlsxFile = await data.xlsxFile.arrayBuffer();
+                const xlsx = require("xlsx");
+                const workbook = xlsx.read(xlsxFile, { type: "array" });
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+                headers = xlsx.utils.sheet_to_json(worksheet, { header: 1 })[0];
+                dataArray = xlsx.utils.sheet_to_json(worksheet, { header: headers }).slice(1);
+                console.log("dataArray antes:", JSON.stringify(dataArray[0]));
+                dataArray = await asignarFolios(dataArray);
+                console.log("dataArray después:", JSON.stringify(dataArray[0]));
+            }
+
+            let documentData: any = {
+                name: data.name,
+                description: data.description,
+                category: data.category,
+                downloadLink: data.downloadLink,
+                header: data.header,
+                pageFormat: "landscape",
+                downloadHistory: [],
+                bannerUrl: await uploadBanner(data.bannerImg),
+                design: typeof data.design === 'string' ? data.design : JSON.stringify(data.design),
+                showContactInfo: data.showContactInfo,
+                url: "",
+                template: data.template,
+                clientId: data.clientId,
+                createdBy: data.createdBy,
+                updatedBy: data.createdBy,
+                createdAt: new Date().toISOString(),
+                createdate: new Date(),
+                lastupdate: new Date()
+            };
+
+            if (headers.length > 0) {
+                documentData.headers = headers;
+                documentData.rows = dataArray;
+            }
+
+            const docRef = await documentsRef.add(documentData);
             const finalUrl = `/Pixel_Code/certificado/${docRef.id}`;
             await docRef.update({ url: finalUrl });
 
@@ -214,12 +217,7 @@ export const createDocument = async (data: Document) => {
                 success: true,
                 message: "Documento creado correctamente.",
                 id: docRef.id,
-                data: {
-                    newDocument: {
-                        ...documentData,
-                        url: finalUrl
-                    }
-                }
+                data: { newDocument: { ...documentData, url: finalUrl } }
             };
         }
     } catch (err) {
