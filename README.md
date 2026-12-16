@@ -1,56 +1,29 @@
-# Servicio backend con Bun y Elysia
+# PixelCodePro — API
 
-## Configurando el proyecto
-Este proyecto cuenta con la estructura de backend utilizando Bun y Elysia, siendo Bun un framework de desarrollo y Elysia un ORM para Node.js.
+API REST de la plataforma PixelCodePro, construida con Bun y Elysia en TypeScript.
 
-Para instalar bun, debes ejecutar el siguiente comando en la powershell o cmd:
-```bash
-powershell -c "irm bun.sh/install.ps1|iex"
-```
+## Funcionalidades
+- Autenticación y gestión de usuarios y clientes
+- Gestión de servicios, planes de precios y solicitudes de contacto
+- Generación de documentos PDF con Puppeteer y folios correlativos
+- Exportación de datos a Excel
+- Validación con Google reCAPTCHA
 
+## Tecnologías
+Bun · Elysia · TypeScript · Firebase (Auth, Firestore, Storage) · Puppeteer · ExcelJS · Docker
 
-Para instalar las dependencias, ejecuta el siguiente comando:
+## Estructura
+`routes/` → `controllers/` → `services/`, con configuración en `config/` y tipos en `types/`.
+
+## Ejecutar en local
 ```bash
 bun install
-```
-Eso sería todo.
-
-## Desarrollo
-Para comenzar con el desarrollo, ejecuta el siguiente comando:
-```bash
 bun run dev
 ```
-Abre http://localhost:3000/ en el navegador para ver un "Hola mundo!".
+Las credenciales de Firebase se leen desde variables de entorno (archivo `.env`, no incluido en el repositorio).
 
-## Rutas de la API
-
-A continuación se presentan los endpoints disponibles:
-
-### Solicitudes de Contacto
-- `GET http://localhost:3000/api/v1/contactRequests` - Listar todas las solicitudes de contacto
-- `POST http://localhost:3000/api/v1/contactRequests` - Crear una nueva solicitud de contacto
-
-### Usuarios
-- `GET http://localhost:3000/api/v1/users` - Listar todos los usuarios
-
-### Documentos
-- `GET http://localhost:3000/api/v1/documents` - Listar todos los documentos
-
-### Servicios
-- `GET http://localhost:3000/api/v1/services` - Listar todos los servicios
-
-### Planes de Precios
-- `GET http://localhost:3000/api/v1/pricingPlans` - Listar todos los planes de precios
-
-### Ejemplo de Petición POST
-
-```json
-// POST http://localhost:3000/api/v1/contactRequests
-{
-  "nombres": "Mario",
-  "apellidos": "Gómez",
-  "email": "mralejandrogu@gmail.com",
-  "telefono": "979791878",
-  "mensaje": "Hola, me gustaría recibir más información sobre sus servicios."
-}
-
+## Docker
+```bash
+docker build -t pixelcode-api .
+docker run -p 3000:3000 --env-file .env pixelcode-api
+```
